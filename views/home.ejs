@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifeOS - Finance & Productivity</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* --- CSS STYLES --- */
+        :root {
+            --primary: #2563eb;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --text: #1f2937;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        .card h2 { margin: 10px 0 0; font-size: 2rem; }
+        .card p { margin: 0; color: #6b7280; font-size: 0.9rem; }
+
+        .highlight-red { border-top: 4px solid var(--danger); }
+        .highlight-green { border-top: 4px solid var(--success); }
+        .highlight-blue { border-top: 4px solid var(--primary); }
+
+        /* Chart Section */
+        .chart-container {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        /* Inputs Grid */
+        .modules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .module {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        /* Forms and Lists */
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            width: 100%;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover { background-color: #1d4ed8; }
+
+        ul { list-style: none; padding: 0; }
+        
+        li {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            align-items: center;
+        }
+
+        /* Task specific styles */
+        .task-item { cursor: pointer; }
+        .task-item.completed span {
+            text-decoration: line-through;
+            color: #9ca3af;
+        }
+        .status-badge {
+            font-size: 0.8rem;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: #eee;
+        }
+        .completed .status-badge { background: #dcfce7; color: var(--success); }
+
+        .warning-text { color: var(--danger); font-weight: bold; }
+        .success-text { color: var(--success); font-weight: bold; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🚀 LifeOS Dashboard</h1>
+        <p>Correlate your Spending vs. Productivity</p>
+    </header>
+
+    <div class="stats-grid">
+        <div class="card highlight-red">
+            <p>💸 Total Spent Today</p>
+            <h2 id="display-spent">$0</h2>
+        </div>
+        <div class="card highlight-green">
+            <p>✅ Productivity Score</p>
+            <h2 id="display-productivity">0%</h2>
+        </div>
+        <div class="card highlight-blue">
+            <p>🔮 AI Insight</p>
+            <div id="display-insight" style="margin-top:10px;">Safe</div>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="correlationChart"></canvas>
+    </div>
+
+    <div class="modules-grid">
+        <div class="module">
+            <h3>💰 Add Expense</h3>
+            <div class="input-group">
+                <input type="text" id="expense-desc" placeholder="Item (e.g. Coffee)">
+                <input type="number" id="expense-amount" placeholder="Price ($)">
+                <button onclick="addExpense()">Add</button>
+            </div>
+            <ul id="expense-list">
+                </ul>
+        </div>
+
+        <div class="module">
+            <h3>📝 Add Task</h3>
+            <div class="input-group">
+                <input type="text" id="task-desc" placeholder="Task (e.g. Study JS)">
+                <button onclick="addTask()">Add</button>
+            </div>
+            <ul id="task-list">
+                </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* --- JAVASCRIPT LOGIC --- */
+
+    // 1. STATE (Data Storage)
+    let expenses = [];
+    let tasks = [];
+    
+    // Mock History Data (Previous 4 days)
+    const historyData = [
+        { day: 'Mon', spent: 50, prod: 60 },
+        { day: 'Tue', spent: 20, prod: 80 },
+        { day: 'Wed', spent: 100, prod: 30 },
+        { day: 'Thu', spent: 10, prod: 90 },
+    ];
+
+    // 2. CHART INITIALIZATION
+    const ctx = document.getElementById('correlationChart').getContext('2d');
+    let myChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Today'],
+            datasets: [
+                {
+                    label: 'Spending ($)',
+                    data: [50, 20, 100, 10, 0], // Last value is Today (dynamic)
+                    borderColor: '#ef4444',
+                    tension: 0.4
+                },
+                {
+                    label: 'Productivity (%)',
+                    data: [60, 80, 30, 90, 0], // Last value is Today (dynamic)
+                    borderColor: '#22c55e',
+                    tension: 0.4
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            interaction: { mode: 'index', intersect: false },
+        }
+    });
+
+    // 3. FUNCTIONS
+
+    function updateDashboard() {
+        // Calculate Totals
+        const totalSpent = expenses.reduce((sum, item) => sum + item.amount, 0);
+        
+        const completedTasks = tasks.filter(t => t.completed).length;
+        const totalTasks = tasks.length;
+        const prodScore = totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100);
+
+        // Update UI Text
+        document.getElementById('display-spent').innerText = `$${totalSpent}`;
+        document.getElementById('display-productivity').innerText = `${prodScore}%`;
+
+        // Update Insight Logic
+        const insightEl = document.getElementById('display-insight');
+        if(prodScore < 50 && totalSpent > 50) {
+            insightEl.innerHTML = "<span class='warning-text'>⚠️ High Spend, Low Focus!</span>";
+        } else if (prodScore > 80) {
+            insightEl.innerHTML = "<span class='success-text'>🚀 Great Momentum!</span>";
+        } else {
+            insightEl.innerHTML = "<span>Stable</span>";
+        }
+
+        // Update Chart Data (Update the 'Today' index, which is index 4)
+        myChart.data.datasets[0].data[4] = totalSpent;
+        myChart.data.datasets[1].data
